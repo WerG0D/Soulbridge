@@ -1,0 +1,54 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: soulbridge-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: soulbridge
+    volumes:
+      - soulbridge_postgres_data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7
+    container_name: soulbridge-redis
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    container_name: soulbridge-api
+    restart: unless-stopped
+    env_file:
+      - .env.production
+    environment:
+      NODE_ENV: production
+      ALLOW_DEMO_AUTH: "false"
+      ENABLE_SWAGGER: "false"
+    ports:
+      - "127.0.0.1:3333:3333"
+    depends_on:
+      - postgres
+      - redis
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+      args:
+        NEXT_PUBLIC_API_URL: https://api.soulbridge.werneck.xyz
+    container_name: soulbridge-web
+    restart: unless-stopped
+    env_file:
+      - .env.production
+    environment:
+      NODE_ENV: production
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - api
+
+volumes:
+  soulbridge_postgres_data:

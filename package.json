@@ -1,0 +1,35 @@
+{
+  "name": "soulbridge",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@9.15.4",
+  "scripts": {
+    "dev": "pnpm -r --parallel dev",
+    "dev:api": "pnpm --filter api dev",
+    "dev:web": "pnpm --filter web dev",
+    "build": "pnpm -r build",
+    "lint": "pnpm -r lint",
+    "test": "pnpm -r test",
+    "format": "pnpm -r format",
+    "db:migrate": "pnpm --filter api prisma:migrate",
+    "db:deploy": "pnpm --filter api prisma:deploy",
+    "db:generate": "pnpm --filter api prisma:generate",
+    "db:seed": "pnpm --filter api prisma:seed"
+  },
+  "devDependencies": {
+    "prettier": "^3.3.3"
+  },
+  "pnpm": {
+    "overrides": {
+      "glob": "^10.5.0",
+      "file-type": "^21.3.2",
+      "js-yaml": "^4.1.1",
+      "multer": "^2.1.1",
+      "picomatch": "^4.0.4",
+      "postcss": "^8.5.10",
+      "qs": "^6.15.2",
+      "tmp": "^0.2.6",
+      "webpack": "^5.104.1"
+    }
+  }
+}

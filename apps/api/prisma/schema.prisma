@@ -1,0 +1,144 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Platform {
+  SPOTIFY
+  YOUTUBE
+}
+
+enum ConversionStatus {
+  PENDING
+  PROCESSING
+  NEEDS_REVIEW
+  READY_TO_CONFIRM
+  CREATING_PLAYLIST
+  COMPLETED
+  FAILED
+}
+
+enum MatchConfidence {
+  HIGH
+  MEDIUM
+  LOW
+  NONE
+}
+
+model User {
+  id                String             @id @default(uuid())
+  email             String?            @unique
+  displayName       String?
+  avatarUrl         String?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  connectedAccounts ConnectedAccount[]
+  conversions       ConversionJob[]
+}
+
+model ConnectedAccount {
+  id                    String   @id @default(uuid())
+  userId                String
+  platform              Platform
+  providerUserId        String?
+  displayName           String?
+  email                 String?
+  avatarUrl             String?
+  accessTokenEncrypted  String
+  refreshTokenEncrypted String?
+  expiresAt             DateTime?
+  scopes                String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, platform])
+  @@unique([platform, providerUserId])
+}
+
+model ConversionJob {
+  id                 String           @id @default(uuid())
+  userId             String
+  sourcePlatform     Platform
+  targetPlatform     Platform
+  sourcePlaylistId   String
+  sourcePlaylistName String?
+  targetPlaylistName String
+  targetPlaylistId   String?
+  status             ConversionStatus @default(PENDING)
+  errorMessage       String?
+  totalItems         Int              @default(0)
+  processedItems     Int              @default(0)
+  highConfidence     Int              @default(0)
+  mediumConfidence   Int              @default(0)
+  lowConfidence      Int              @default(0)
+  noMatch            Int              @default(0)
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+  user               User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items              ConversionItem[]
+}
+
+model ConversionItem {
+  id                  String          @id @default(uuid())
+  conversionJobId     String
+  sourceExternalId    String
+  sourceTitle         String
+  sourceArtist        String?
+  sourceAlbum         String?
+  sourceDurationMs    Int?
+  selectedTargetId    String?
+  selectedTargetTitle String?
+  selectedTargetUrl   String?
+  matchScore          Float?
+  confidence          MatchConfidence @default(NONE)
+  needsReview         Boolean         @default(false)
+  ignored             Boolean         @default(false)
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+  conversionJob       ConversionJob   @relation(fields: [conversionJobId], references: [id], onDelete: Cascade)
+  candidates          MatchCandidate[]
+}
+
+model MatchCandidate {
+  id               String         @id @default(uuid())
+  conversionItemId String
+  targetExternalId String
+  targetTitle      String
+  targetArtist     String?
+  targetDurationMs Int?
+  targetUrl        String?
+  score            Float
+  reasons          Json?
+  rawPayload       Json?
+  createdAt        DateTime       @default(now())
+  conversionItem   ConversionItem @relation(fields: [conversionItemId], references: [id], onDelete: Cascade)
+}
+
+model MediaMatchCache {
+  id                 String          @id @default(uuid())
+  sourcePlatform     Platform
+  sourceExternalId   String?
+  sourceFingerprint  String
+  sourceTitle        String
+  sourceArtist       String?
+  targetPlatform     Platform
+  targetExternalId   String
+  targetTitle        String
+  targetArtist       String?
+  targetDurationMs   Int?
+  targetUrl          String?
+  score              Float
+  confidence         MatchConfidence
+  reasons            Json?
+  hitCount           Int             @default(0)
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  @@unique([sourcePlatform, sourceFingerprint, targetPlatform])
+  @@index([sourcePlatform, sourceExternalId, targetPlatform])
+}
