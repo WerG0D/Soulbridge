@@ -81,15 +81,12 @@ export function ApiWorkbench() {
   const [items, setItems] = useState<ConversionItem[]>([]);
   const [message, setMessage] = useState('Paste a public Spotify playlist URL to begin.');
   const [busy, setBusy] = useState(false);
-  const [lastResponse, setLastResponse] = useState('');
   const previewRef = useRef<HTMLElement | null>(null);
 
   const detectedSource = useMemo(() => detectSource(sourceUrl), [sourceUrl]);
-  const targetPlatform = detectedSource === 'YOUTUBE' ? 'SPOTIFY' : 'YOUTUBE';
+  const targetPlatform: Platform = 'YOUTUBE';
   const youtubeConnected = accounts.some((account) => account.platform === 'YOUTUBE');
-  const spotifyConnected = accounts.some((account) => account.platform === 'SPOTIFY');
-  const targetConnected = targetPlatform === 'YOUTUBE' ? youtubeConnected : spotifyConnected;
-  const sourceConnected = true;
+  const targetConnected = youtubeConnected;
   const progress = conversion?.totalItems
     ? Math.round((conversion.processedItems / conversion.totalItems) * 100)
     : 0;
@@ -147,7 +144,6 @@ export function ApiWorkbench() {
     });
     const text = await response.text();
     const payload = text ? JSON.parse(text) : null;
-    setLastResponse(JSON.stringify(payload, null, 2));
     if (!response.ok) {
       throw new Error(payload?.message ?? `Request failed with ${response.status}`);
     }
@@ -180,20 +176,16 @@ export function ApiWorkbench() {
   }
 
   async function startConversion() {
-    if (!detectedSource) {
-      setMessage('Paste a valid Spotify or YouTube playlist URL.');
+    if (detectedSource !== 'SPOTIFY') {
+      setMessage('Paste a valid public Spotify playlist URL.');
       return;
     }
     if (!targetConnected) {
-      setMessage(`Connect ${targetPlatform} first so SoulBridge can create the destination playlist.`);
+      setMessage('Connect YouTube first so SoulBridge can create the destination playlist.');
       return;
     }
-    const endpoint =
-      detectedSource === 'SPOTIFY'
-        ? '/conversions/public-spotify-to-youtube'
-        : '/conversions/public-youtube-to-spotify';
-    await run(`Starting ${detectedSource} to ${targetPlatform} conversion...`, async () => {
-      const data = await request<Conversion>(endpoint, {
+    await run('Starting Spotify to YouTube conversion...', async () => {
+      const data = await request<Conversion>('/conversions/public-spotify-to-youtube', {
         method: 'POST',
         body: JSON.stringify({
           sourceUrl,
@@ -208,16 +200,12 @@ export function ApiWorkbench() {
   }
 
   async function previewPlaylist() {
-    if (!detectedSource) {
-      setMessage('Paste a valid Spotify or YouTube playlist URL.');
+    if (detectedSource !== 'SPOTIFY') {
+      setMessage('Paste a valid public Spotify playlist URL.');
       return;
     }
-    const endpoint =
-      detectedSource === 'SPOTIFY'
-        ? '/conversions/public-spotify-preview'
-        : '/conversions/public-youtube-preview';
     await run('Loading playlist details...', async () => {
-      const data = await request<PlaylistPreview>(endpoint, {
+      const data = await request<PlaylistPreview>('/conversions/public-spotify-preview', {
         method: 'POST',
         body: JSON.stringify({ sourceUrl }),
       });
@@ -306,9 +294,6 @@ export function ApiWorkbench() {
       <header className="topbar">
         <strong>SoulBridge</strong>
         <nav>
-          <PlatformButton platform="SPOTIFY" onClick={() => login('SPOTIFY')}>
-            Connect Spotify
-          </PlatformButton>
           <PlatformButton platform="YOUTUBE" onClick={() => login('YOUTUBE')}>
             Connect YouTube
           </PlatformButton>
@@ -322,16 +307,15 @@ export function ApiWorkbench() {
           void previewPlaylist();
         }}
       >
-        <p className="eyebrow">Public portfolio demo</p>
-        <h1>Convert a playlist between Spotify and YouTube.</h1>
+        <h1>Convert a Spotify playlist to YouTube.</h1>
         <p className="muted">
-          Paste a public Spotify or YouTube playlist URL. Spotify links can be read publicly;
-          YouTube public links are read with the official YouTube Data API.
+          Paste a public Spotify playlist URL. SoulBridge analyzes the tracks, lets you choose what
+          to convert, and creates the destination playlist in your YouTube account.
         </p>
         <input
           autoFocus
           className="url-input"
-          placeholder="https://open.spotify.com/playlist/... or https://youtube.com/playlist?list=..."
+          placeholder="https://open.spotify.com/playlist/..."
           value={sourceUrl}
           onChange={(event) => setSourceUrl(event.target.value)}
           onKeyDown={(event) => {
@@ -344,11 +328,12 @@ export function ApiWorkbench() {
         <button className="primary-action" disabled={!sourceUrl || busy} type="submit">
           Analyze playlist
         </button>
+        <p className="feedback-line">{busy ? 'Loading...' : message}</p>
         <div className="detected-row">
           <Status label="Detected source" value={detectedSource ?? 'Waiting for URL'} />
           <Status
             label="Destination"
-            value={detectedSource ? `${targetPlatform}${targetConnected ? ' connected' : ' not connected'}` : 'Waiting for URL'}
+            value={detectedSource ? `YouTube${targetConnected ? ' connected' : ' not connected'}` : 'Waiting for URL'}
           />
         </div>
       </form>
@@ -379,7 +364,6 @@ export function ApiWorkbench() {
               Convert to
               <select value={targetPlatform} disabled>
                 <option value="YOUTUBE">YouTube</option>
-                <option value="SPOTIFY">Spotify</option>
               </select>
             </label>
             <label>
@@ -392,8 +376,7 @@ export function ApiWorkbench() {
           </div>
           {!targetConnected ? (
             <p className="notice">
-              Connect {targetPlatform} so SoulBridge can create the destination playlist in your
-              account.
+              Connect YouTube so SoulBridge can create the destination playlist in your account.
             </p>
           ) : null}
           <div className="actions">
@@ -405,10 +388,10 @@ export function ApiWorkbench() {
             </button>
             <PlatformButton
               disabled={targetConnected}
-              platform={targetPlatform}
-              onClick={() => login(targetPlatform)}
+              platform="YOUTUBE"
+              onClick={() => login('YOUTUBE')}
             >
-              {targetConnected ? `${targetPlatform} connected` : `Connect ${targetPlatform}`}
+              {targetConnected ? 'YouTube connected' : 'Connect YouTube'}
             </PlatformButton>
             <button
               onClick={startConversion}
@@ -416,7 +399,6 @@ export function ApiWorkbench() {
                 !sourceUrl ||
                 !targetPlaylistName ||
                 busy ||
-                !sourceConnected ||
                 !targetConnected ||
                 selectedTrackIds.length === 0
               }
@@ -510,15 +492,6 @@ export function ApiWorkbench() {
         </section>
       ) : null}
 
-      <section className="panel">
-        <h2>Status</h2>
-        <p>{busy ? 'Loading...' : message}</p>
-        <details>
-          <summary>Last API response</summary>
-          <pre>{lastResponse || 'No response yet.'}</pre>
-        </details>
-      </section>
-
       <footer className="legal-footer">
         <a href="/privacy">Privacy Policy</a>
         <a href="/terms">Terms of Service</a>
@@ -532,31 +505,17 @@ function detectSource(value: string): Platform | null {
   try {
     const url = new URL(value.trim());
     const isSpotify = url.hostname === 'open.spotify.com';
-    const isYoutube =
-      url.hostname === 'www.youtube.com' ||
-      url.hostname === 'youtube.com' ||
-      url.hostname === 'music.youtube.com' ||
-      url.hostname === 'youtu.be';
     const segments = url.pathname.split('/').filter(Boolean);
     if (isSpotify && segments.includes('playlist')) {
       return 'SPOTIFY';
-    }
-    if (isYoutube && url.searchParams.has('list')) {
-      return 'YOUTUBE';
     }
   } catch {
     if (/open\.spotify\.com\/.+playlist\/[A-Za-z0-9]+/.test(value)) {
       return 'SPOTIFY';
     }
-    if (/(youtube\.com|youtu\.be).*[?&]list=([A-Za-z0-9_-]+)/.test(value)) {
-      return 'YOUTUBE';
-    }
   }
   if (/open\.spotify\.com\/playlist\/[A-Za-z0-9]+/.test(value)) {
     return 'SPOTIFY';
-  }
-  if (/(youtube\.com|youtu\.be).*[?&]list=([A-Za-z0-9_-]+)/.test(value)) {
-    return 'YOUTUBE';
   }
   return null;
 }
@@ -568,11 +527,10 @@ function guessPlaylistName(value: string) {
       const id = url.pathname.split('/').filter(Boolean).pop();
       return id ? `Spotify playlist ${id.slice(0, 8)}` : '';
     }
-    const youtubeId = url.searchParams.get('list');
-    return youtubeId ? `YouTube playlist ${youtubeId.slice(0, 8)}` : '';
   } catch {
     return '';
   }
+  return '';
 }
 
 function formatDuration(durationMs?: number) {

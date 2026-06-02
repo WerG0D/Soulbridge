@@ -1,6 +1,6 @@
 # SoulBridge
 
-SoulBridge is a fullstack playlist conversion app for moving playlists between Spotify and YouTube.
+SoulBridge is a fullstack playlist conversion app for moving Spotify playlists into YouTube.
 It focuses on the hard parts behind a seemingly simple product: OAuth, encrypted provider tokens,
 background jobs, API quotas, fuzzy matching, reviewable results, and a clean user flow.
 
@@ -9,9 +9,7 @@ background jobs, API quotas, fuzzy matching, reviewable results, and a clean use
 ## What It Does
 
 - Reads public Spotify playlists without requiring Spotify login.
-- Reads public YouTube playlists through the official YouTube Data API.
 - Converts Spotify playlists to YouTube playlists.
-- Converts YouTube playlists to Spotify playlists.
 - Lets users select which tracks should be converted.
 - Runs conversion work in the background with BullMQ.
 - Scores candidate matches and keeps low-confidence matches reviewable.
@@ -46,7 +44,7 @@ provider credentials and API keys are never exposed with `NEXT_PUBLIC_*`.
 
 ## Conversion Flow
 
-1. The user pastes a Spotify or YouTube playlist URL.
+1. The user pastes a public Spotify playlist URL.
 2. SoulBridge detects the source platform.
 3. The API loads playlist metadata and tracks using official APIs.
 4. The user selects tracks and confirms the destination playlist name.
@@ -85,7 +83,7 @@ High and medium matches can be used automatically. Low and none are flagged for 
 - Tokens are not returned by public API responses.
 - Secrets are loaded from environment variables only.
 - `.env`, `.env.production`, and local conversion artifacts are ignored by Git.
-- Public YouTube playlist reads use a backend-only API key.
+- YouTube playlist creation uses OAuth and a connected destination account.
 - Spotify and YouTube integrations use official APIs only; there is no scraping.
 
 ## Requirements
@@ -267,7 +265,8 @@ pnpm test
 
 - YouTube API quotas are strict; the worker includes delay and retry behavior, but large conversions
   still depend on project quota.
-- Public YouTube playlist preview works only for public playlists.
+- The public demo currently exposes Spotify to YouTube conversion only.
+- YouTube API quotas are strict; large conversions still depend on project quota.
 - Creating destination playlists always requires the destination account to be connected with OAuth.
 - Matching is intentionally conservative and designed for review rather than claiming perfect
   automatic accuracy.
